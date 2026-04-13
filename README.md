@@ -1,2 +1,18 @@
-# AI-Neuromorphic-VLSI-Brain-Inspired-Computing
-AI-powered Neuromorphic VLSI system for brain-inspired computing. This project combines AI and hardware design to mimic neural behavior, enabling low-power and efficient processing. It includes hardware and software modules for simulation and real-time applications.
+# AI-Powered Neuromorphic VLSI for Brain-Inspired Computing
+
+## Overview
+This project focuses on designing a neuromorphic VLSI system that mimics brain-like computing using AI techniques.
+
+## Components
+- Hardware Design
+- Software Implementation
+- Documentation
+- Demo Results
+
+## Applications
+- Brain-inspired AI systems
+- Low-power computing
+- Intelligent hardware systems
+
+## Author
+Madhuri
