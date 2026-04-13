@@ -1,0 +1,9 @@
+1. ESP32 DevKit V1
+2. MCP3008 (ADC)
+3. MCP4725 (DAC)
+4. OV7670 Camera Module
+5. LM35 Temperature Sensor
+6. 3.7V 1200mAh LiPo Battery
+7. AMS1117 (3.3V)
+8. Resistors and capacitors
+9. LED

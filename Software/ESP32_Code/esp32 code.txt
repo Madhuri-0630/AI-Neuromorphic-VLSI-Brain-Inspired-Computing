@@ -1,0 +1,156 @@
+#include <Wire.h>
+#include <WiFi.h>
+#include <Adafruit_MCP3008.h>
+#include <Adafruit_MCP4725.h>
+#include <esp_camera.h>
+
+// WiFi Credentials
+const char* ssid = "Your_SSID";
+const char* password = "Your_PASSWORD";
+
+// MCP3008 & MCP4725 Instances
+Adafruit_MCP3008 adc;
+Adafruit_MCP4725 dac;
+
+// Pin Definitions
+#define LED_PIN 2            // LED connected to GPIO2
+#define LM35_CHANNEL 0        // MCP3008 Channel 0
+
+// OV7670 Camera Pins
+#define CAM_SDA 21
+#define CAM_SCL 22
+#define CAM_RESET 5
+#define CAM_PWDN 18
+#define CAM_VSYNC 15
+#define CAM_HREF 2
+#define CAM_PCLK 4
+#define CAM_D0 23
+#define CAM_D1 19
+#define CAM_D2 5
+#define CAM_D3 22
+#define CAM_D4 21
+#define CAM_D5 18
+#define CAM_D6 15
+#define CAM_D7 2
+
+// WiFi Server
+WiFiServer server(80);
+
+// Initialize Camera
+void initCamera() {
+  camera_config_t config;
+  config.ledc_channel = LEDC_CHANNEL_0;
+  config.ledc_timer = LEDC_TIMER_0;
+  config.pin_d0 = CAM_D0;
+  config.pin_d1 = CAM_D1;
+  config.pin_d2 = CAM_D2;
+  config.pin_d3 = CAM_D3;
+  config.pin_d4 = CAM_D4;
+  config.pin_d5 = CAM_D5;
+  config.pin_d6 = CAM_D6;
+  config.pin_d7 = CAM_D7;
+  config.pin_xclk = CAM_PCLK;
+  config.pin_pclk = CAM_PCLK;
+  config.pin_vsync = CAM_VSYNC;
+  config.pin_href = CAM_HREF;
+  config.pin_sscb_sda = CAM_SDA;
+  config.pin_sscb_scl = CAM_SCL;
+  config.xclk_freq_hz = 20000000;
+  config.pixel_format = PIXFORMAT_JPEG;
+  config.frame_size = FRAMESIZE_QVGA;
+  config.jpeg_quality = 10;
+  config.fb_count = 2;
+
+  if (esp_camera_init(&config) != ESP_OK) {
+    Serial.println("Camera init failed!");
+    return;
+  }
+  Serial.println("Camera initialized successfully.");
+}
+
+// Capture and send image
+void captureImage(WiFiClient client) {
+  camera_fb_t *fb = esp_camera_fb_get();
+  if (!fb) {
+    Serial.println("Camera capture failed.");
+    return;
+  }
+
+  // Send image over WiFi
+  client.println("HTTP/1.1 200 OK");
+  client.println("Content-Type: image/jpeg");
+  client.println("Connection: close");
+  client.println();
+  client.write(fb->buf, fb->len);
+
+  esp_camera_fb_return(fb);
+  Serial.println("Image sent!");
+}
+
+void setup() {
+  Serial.begin(115200);
+
+  // Connect to WiFi
+  WiFi.begin(ssid, password);
+  Serial.print("Connecting to WiFi");
+  while (WiFi.status() != WL_CONNECTED) {
+    Serial.print(".");
+    delay(500);
+  }
+  Serial.println("\nWiFi Connected!");
+  Serial.println(WiFi.localIP());
+
+  // Start Server
+  server.begin();
+
+  // Initialize MCP3008 (ADC)
+  if (!adc.begin()) {
+    Serial.println("Failed to initialize MCP3008!");
+    while (1);
+  }
+
+  // Initialize MCP4725 (DAC)
+  if (!dac.begin(0x60)) {  // Default I2C Address
+    Serial.println("Failed to initialize MCP4725!");
+    while (1);
+  }
+
+  // Initialize Camera
+  Wire.begin(CAM_SDA, CAM_SCL);
+  initCamera();
+
+  // Initialize LED PWM
+  ledcSetup(0, 5000, 8); // Channel 0, 5kHz, 8-bit resolution
+  ledcAttachPin(LED_PIN, 0); // Attach the LED pin to channel 0
+}
+
+void loop() {
+  // Read Temperature from LM35 via MCP3008
+  int sensorValue = adc.readADC(LM35_CHANNEL);
+  float voltage = sensorValue * (3.3 / 4095.0);  // Convert ADC to voltage
+  float temperature = voltage * 100.0;           // Voltage to Celsius
+  Serial.printf("Temperature: %.2f °C\n", temperature);
+
+  // Map Temperature to Neural Signal
+  int neuralSignal = map(temperature, 20, 50, 0, 4095);
+
+  // Output Neural Signal via DAC
+  dac.setVoltage(neuralSignal, false);
+
+  // LED Brightness Control (ESP32 PWM)
+  int ledBrightness = map(neuralSignal, 0, 4095, 0, 255);
+  ledcWrite(0, ledBrightness);  // Use PWM for LED
+
+  // WiFi Client
+  WiFiClient client = server.available();
+  if (client) {
+    Serial.println("Client Connected!");
+
+    // Capture and send image
+    captureImage(client);
+
+    client.stop();
+  }
+
+  delay(1000);
+}
